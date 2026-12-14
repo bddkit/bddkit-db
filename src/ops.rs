@@ -323,7 +323,7 @@ pub async fn exists(
     .is_some())
 }
 
-/// Reads one column (cast to text via `Platform::cast_text`) from the first
+/// Reads one column (cast to text via `Platform::cast_text`) from the only
 /// row matching a WHERE clause; sets the value in a variable.
 pub async fn extract(
     ctx: &mut Ctx<'_>,
@@ -345,7 +345,8 @@ pub async fn extract(
     let where_pairs = value::parse_oneliner(where_str).map_err(StepError::input)?;
     let (where_sql, binds) = plan::build_where(r.platform(), &r.schema, &where_pairs, 1)?;
     let sql = format!(
-        "SELECT {} FROM {sql_name} WHERE {where_sql} LIMIT 1",
+        // Two, to tell one match from several without reading them all.
+        "SELECT {} FROM {sql_name} WHERE {where_sql} LIMIT 2",
         r.platform().cast_text(column),
     );
     ctx.log_sql(&sql, &binds, &[]);
@@ -354,18 +355,28 @@ pub async fn extract(
         sql: &sql,
         binds: &binds,
     };
-    let row = timed(
+    let rows = timed(
         ctx,
         &stmt,
-        bind_all(sqlx::query(&sql), &binds).fetch_optional(&r.state.pool),
+        bind_all(sqlx::query(&sql), &binds).fetch_all(&r.state.pool),
     )
     .await
-    .map_err(|e| sql_failure(&e, format!("SELECT {sql_name}: {e}")))?
-    .ok_or_else(|| {
-        // The statement ran: the data the test expects is not there.
-        StepError::assertion(format!("no row in {sql_name} matched the condition"))
-    })?;
-    let v = text_col(&row, 0).map_err(|e| db_read(format!("reading value: {e}")))?;
+    .map_err(|e| sql_failure(&e, format!("SELECT {sql_name}: {e}")))?;
+    // The statement ran: the data is not what the test expects.
+    let row = match rows.as_slice() {
+        [row] => row,
+        [] => {
+            return Err(StepError::assertion(format!(
+                "no row in {sql_name} matched the condition"
+            )));
+        }
+        _ => {
+            return Err(StepError::assertion(format!(
+                "expected one row in {sql_name} matching the condition, found more than one"
+            )));
+        }
+    };
+    let v = text_col(row, 0).map_err(|e| db_read(format!("reading value: {e}")))?;
     ctx.vars.insert(var.to_string(), v.unwrap_or_default());
     Ok(())
 }
