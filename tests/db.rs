@@ -249,6 +249,34 @@ Feature: extract
     assert!(out.status.success(), "{}", combined(&out));
 }
 
+/// Issue #24: the engine's row order is nobody's choice, so `extract` takes
+/// one matching row or fails.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn extract_needs_exactly_one_matching_row() {
+    require_bddkit!();
+    let guard = setup().await;
+    let src = "\
+Feature: extract
+  Scenario: two rows match
+    Given I have \"companies\" with \"slug: twin\"
+    And I have \"companies\" with \"slug: twin\"
+    When I extract \"id\" from \"companies\" with \"slug: twin\" as \"cid\"
+
+  Scenario: no row matches
+    When I extract \"id\" from \"companies\" with \"slug: nobody\" as \"cid\"
+";
+    let out = run_feature(src, &guard);
+    let text = combined(&out);
+    assert!(!out.status.success(), "{text}");
+    assert!(text.contains("failed: 2 (2 assertion)"), "{text}");
+    for message in [
+        "expected one row in companies matching the condition, found more than one",
+        "no row in companies matched the condition",
+    ] {
+        assert!(text.contains(message), "{message:?} in:\n{text}");
+    }
+}
+
 /// Issue #39: text that reaches a variable from a column — here a multi-line
 /// JSON document — gets the response body's JSON matcher, not only equality.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

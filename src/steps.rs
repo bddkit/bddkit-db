@@ -113,7 +113,7 @@ impl Step {
                 Self::ExtractFromDb => (
                     r#"I extract "{column}" from "{table}" with "{condition}" as "{name}""#,
                     false,
-                    "reads a column of the first matching row into a variable",
+                    "reads a column of the one matching row into a variable; fails when none or several match",
                     &["{name}"],
                 ),
                 Self::ShouldNotHaveTable => (

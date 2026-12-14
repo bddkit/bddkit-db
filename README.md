@@ -36,7 +36,7 @@ One pool per connection is opened at startup, so an unreachable database stops t
 | `I have:` | rows into several tables, the first column naming each |
 | `I update "<table>" with "<pairs>" where "<condition>"` | updates the matching rows |
 | `I delete "<table>" where "<condition>"` / `I delete all "<table>"` | deletes the matching rows / every row |
-| `I extract "<column>" from "<table>" with "<condition>" as "<name>"` | reads a column of the first matching row into a variable |
+| `I extract "<column>" from "<table>" with "<condition>" as "<name>"` | reads a column of the one matching row into a variable; fails when no row or several rows match, so narrow the condition to pick one |
 | `I should have "<table>" with "<pairs>"` / `with:` | a row matches; polled when the scenario arms an eventual assertion |
 | `I should not have "<table>" with "<pairs>"` / `with:` | no row matches; polled the same way |
 | `I call procedure "<name>" with "<arguments>"` | `CALL name(...)` |
@@ -77,7 +77,7 @@ Feature files run at the same time on one shared handle, and isolation is by dat
 - An auto-increment id is read off the insert's own result, never with `SELECT LAST_INSERT_ID()`: that is session state, and a pool hands the next statement to whichever connection is free.
 - A negation with a value never matches a NULL column: `name!: keeper` is `name <> 'keeper'`, unknown where `name` is NULL.
 
-Known ceilings: `I extract` cannot tell SQL NULL from an empty string and reads only the first matching row; table schemas are read once per run, so DDL run mid-suite stays invisible; `I call procedure` and `I call function` bind arguments by guessing int, float, bool or text from the text.
+Known ceilings: `I extract` cannot tell SQL NULL from an empty string; table schemas are read once per run, so DDL run mid-suite stays invisible; `I call procedure` and `I call function` bind arguments by guessing int, float, bool or text from the text.
 
 ## Examples
 
