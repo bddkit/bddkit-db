@@ -1,0 +1,17 @@
+# What `cargo deny check advisories sources` fails on (.github/workflows/deny.yml).
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+# The default looks at direct dependencies only.
+unsound = "all"
+# A warning, not a failure: the workflow passes `-W unmaintained`, which has no key here.
+unmaintained = "all"
+ignore = [
+    { id = "RUSTSEC-2023-0071", reason = "fixed in rsa >= 0.10, but sqlx-mysql 0.8 pins rsa 0.9 and a sqlx bump is frozen; sqlx-mysql only encrypts with the server's public key, and the attack is on private-key operations" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
