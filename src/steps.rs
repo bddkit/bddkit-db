@@ -47,6 +47,8 @@ const ALL: [Step; 14] = [
 struct Spec {
     expression: &'static str,
     assertion: bool,
+    /// The step passes when something is absent or does not match.
+    negative: bool,
     description: &'static str,
     /// The variables the step sets. Always declared, even when empty: a step
     /// that declares no effect is unknown to `doctor`.
@@ -162,6 +164,7 @@ impl Step {
         Spec {
             expression,
             assertion,
+            negative: matches!(self, Self::ShouldNotHaveTable | Self::ShouldNotHaveWith),
             description,
             sets_vars,
         }
@@ -197,6 +200,7 @@ pub fn list_json() -> String {
                 "expression": spec.expression,
                 "group": "db",
                 "kind": if spec.assertion { "assertion" } else { "action" },
+                "negative": spec.negative,
                 "description": spec.description,
                 "sets_vars": spec.sets_vars,
             })

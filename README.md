@@ -88,7 +88,7 @@ Known ceilings: `I extract` cannot tell SQL NULL from an empty string; table sch
 The tests need a `bddkit` host of `v0.6.0` or later and the three databases.
 
 ```sh
-cargo install --git https://github.com/bddkit/bddkit --tag v0.6.0 --locked --root ~/bddkit-host bddkit
+cargo install --git https://github.com/bddkit/bddkit --tag v0.6.1 --locked --root ~/bddkit-host bddkit
 BDDKIT_BIN=~/bddkit-host/bin/bddkit cargo test -- --test-threads=1
 ```
 
