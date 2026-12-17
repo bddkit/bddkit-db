@@ -23,7 +23,17 @@ resources:
 default_db: main
 ```
 
-One pool per connection is opened at startup, so an unreachable database stops the run with exit 2 before any scenario. The engine comes from the DSN scheme (`postgres://` or `postgresql://`, `mysql://` or `mariadb://`); MySQL and MariaDB share one driver and are told apart by a single `SELECT VERSION()`. A connection also takes `options` (`polling.timeout_secs` / `polling.interval_ms`): the polling of eventual assertions against it. Any scenario reaches any connection: `I use "reporting" db` switches the default for the rest of the scenario, and a table reference `reporting:audit.log` names one for one step. `I use "<name>" connection`, the old spelling, still works; `bddkit doctor` hints at the new one and `run` says nothing.
+One pool per connection is opened at startup, so an unreachable database stops the run with exit 2 before any scenario. The engine comes from the DSN scheme (`postgres://` or `postgresql://`, `mysql://` or `mariadb://`); MySQL and MariaDB share one driver and are told apart by a single `SELECT VERSION()`. Any scenario reaches any connection: `I use "reporting" db` switches the default for the rest of the scenario, and a table reference `reporting:audit.log` names one for one step. `I use "<name>" connection`, the old spelling, still works; `bddkit doctor` hints at the new one and `run` says nothing.
+
+Keys of `resources.db.<name>`:
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `dsn` | string | yes | none | connection string; its scheme selects the engine |
+| `search_path` | list of strings | no | empty, the server's own | Postgres schema search path; refused on MySQL and MariaDB |
+| `options` | map | no | the suite's `options` | `polling.timeout_secs` / `polling.interval_ms`: the polling of eventual assertions against this connection |
+
+bddkit [masks](https://github.com/bddkit/bddkit/blob/main/docs/privacy.md) the password of a DSN that carries credentials, as written and percent-decoded, when it is at least `privacy.min_length` characters long (7 by default); a shorter one, such as `root` above, is not masked. The user name, host and database name are not treated as secrets. Percent-encode a `/`, `#` or `?` in a password, or the URL is split in the wrong place.
 
 ## Steps
 
@@ -31,7 +41,7 @@ One pool per connection is opened at startup, so an unreachable database stops t
 
 | Step | Effect |
 |---|---|
-| `I have "<table>" with "<pairs>"` | inserts one row, filling the primary key and required columns from the table schema |
+| `I have "<table>" with "<pairs>"` | inserts one row, filling the primary key and required columns the pairs omit, where the table schema allows it |
 | `I have "<table>" where:` | one row per line of the table, its header naming the columns |
 | `I have:` | rows into several tables, the first column naming each |
 | `I update "<table>" with "<pairs>" where "<condition>"` | updates the matching rows |
@@ -45,6 +55,8 @@ One pool per connection is opened at startup, so an unreachable database stops t
 
 A condition column may end in an operator: `col:` is `=`, `col!:` is `<>`, `col~:` is `LIKE`, `col!~:` is `NOT LIKE`. The operator lives on the column, never in the value, so a `%` that arrives through a variable cannot widen a `DELETE`. Where a value is written (`I have`, the `SET` of `I update`) an operator is an error. With `<<null>>`, `col:` reads `IS NULL` and `col!:` reads `IS NOT NULL`.
 
+The three `I have` steps fill only two kinds of omitted column. A primary key with a server default or auto-increment is left to the database; a UUID key without one gets a UUIDv7 (`uuid` on Postgres and MariaDB, `char(36)` or `varchar(36)` on MySQL and MariaDB). A NOT NULL date or timestamp column without a default gets `now()`. Any other omitted primary key or NOT NULL column without a default fails the step.
+
 Variables a step sets, readable as `<<...>>`:
 
 - `last_insert_id_<table>` for a single-column key, whatever the column is called, `last_insert_<table>_<column>` per column otherwise, and for `I have "<table>" where:` a `_<index>` suffix per row, a single row included. `I have "<table>" with` and `I have:` add no suffix, so in `I have:` a later row of one table overwrites the earlier one's variables.
@@ -53,6 +65,19 @@ Variables a step sets, readable as `<<...>>`:
 Variables travel back on a passed step only, so a failed step leaves none behind.
 
 `I am in debug mode` prints each statement as `SQL:`, `PARAMETERS:` (`ARGUMENTS:` for a procedure or function call) and `TIME:` lines, on a failing statement too. Under `concurrency` above 1 the time includes the wait for a free pooled connection. Under `bddkit run --events <file> --evidence` every statement is an `sql` evidence event naming the connection it ran on. A failed step's console dump never carries the SQL.
+
+## Failure classes
+
+A failed step carries one class, which the JUnit `type` and the event stream's `failure_kind` report.
+
+| Class | When |
+|---|---|
+| `db_connection` | the connection was lost or the pool could not supply one: an I/O or TLS error, a pool timeout or closed pool, SQLSTATE class `08`, Postgres `57P01` to `57P03` |
+| `db_statement` | any other error from the database or driver (a constraint, a bad literal), a table or column that does not exist, or a result that cannot be read |
+| `assertion` | `I should have` / `I should not have` does not hold, or `I extract` matches no row or several rows |
+| `input` | the step cannot run as written: malformed pairs, an operator on a written column, an undeclared connection, a sequence on MySQL, a `binary` / `varbinary` column, an omitted column or key that cannot be filled |
+
+Only a `should have` / `should not have` mismatch is polled when an eventual assertion is armed; a connection or statement error ends the step at once. A database that is unreachable at startup is exit 2, not a failed step. A fault in the plugin itself (a panic, a malformed request) carries no class, and bddkit reports it as `plugin`.
 
 ## Engines
 
