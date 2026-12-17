@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/bddkit/bddkit-db/compare/v0.1.1...v0.2.0) - 2026-12-17
+
+### Added
+
+- mark the negative assertion steps
+
+### Fixed
+
+- *(deps)* update crates with RustSec advisories or yanked versions
+- *(extract)* [**breaking**] fail when several rows match
+
+### Other
+
+- name failure classes, config keys and what an insert fills
+- test against bddkit v0.6.1
+- check dependencies with cargo deny
+
 ## [0.1.1](https://github.com/bddkit/bddkit-db/compare/v0.1.0...v0.1.1) - 2026-11-26
 
 ### Other
