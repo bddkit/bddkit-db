@@ -85,7 +85,7 @@ impl Step {
                 Self::HaveWith => (
                     r#"I have "{table}" with "{pairs}""#,
                     false,
-                    "inserts one row, filling required columns the pairs omit from the table schema",
+                    "inserts one row, filling the primary key and required columns the pairs omit, where the table schema allows it",
                     &["last_insert_*"],
                 ),
                 Self::HaveMulti => (
