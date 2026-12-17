@@ -92,6 +92,23 @@ fn the_abi_and_the_step_list_are_what_the_plugin_promises() {
             .as_str()
             .is_some_and(|e| e.contains("should"))
     }));
+    assert!(steps.iter().all(|s| s["negative"].is_boolean()));
+    let mut negative: Vec<_> = steps
+        .iter()
+        .filter(|s| s["negative"] == true)
+        .map(|s| {
+            assert_eq!(s["kind"], "assertion", "{s}");
+            s["expression"].as_str().expect("expression")
+        })
+        .collect();
+    negative.sort_unstable();
+    assert_eq!(
+        negative,
+        [
+            r#"I should not have "{table}" with "{pairs}""#,
+            r#"I should not have "{table}" with:"#,
+        ]
+    );
 }
 
 /// `bddkit_validate_step` for the step whose expression starts with `prefix`.
